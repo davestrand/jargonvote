@@ -6,20 +6,22 @@ interface CreateJargonInput {
   description?: string;
 }
 
-const defaults: CreateJargonInput = {
+const defaults: Record<string, unknown> = {
   phrase: '',
   description: '',
 };
 
 export default function AddPage() {
   const form = useForm('/add?save', defaults, {
-    onSuccess: () => window.location.href = '/',
+    onSuccess: () => {
+      window.location.href = '/';
+    },
   });
 
   return (
     <div style={{ maxWidth: '600px' }}>
       <h2>Add New Jargon</h2>
-      <Form {...form}>
+      <Form form={form}>
         <div style={{ marginBottom: '1rem' }}>
           <label htmlFor="phrase" style={{ display: 'block', marginBottom: '0.5rem' }}>
             Phrase *

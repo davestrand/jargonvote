@@ -14,6 +14,7 @@ export default defineMiddleware(async (c, next) => {
   if (isStaticPath(c.req.path)) return next();
   const email =
     emailFromAccess({ email: c.req.header("cf-access-authenticated-user-email"), jwt: c.req.header("cf-access-jwt-assertion") }) ??
+    // @ts-expect-error import.meta.env is a Vite feature
     (import.meta.env.DEV ? normalizeEmail(env.DEV_USER_EMAIL) : null);
   c.set("email", email);
   c.set("shared", { signedInAs: email });

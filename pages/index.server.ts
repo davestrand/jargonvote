@@ -48,24 +48,25 @@ export const actions = {
     const existingVote = await db
       .select()
       .from(votes)
-      .where(eq(votes.jargonId, body.jargonId))
-      .where(eq(votes.userEmail, userEmail))
-      .get();
+      .where(eq(votes.jargonId, body.jargonId) as any)
+      .all();
 
-    if (existingVote) {
-      throw new HTTPException(409, 'You have already voted on this item');
+    if (existingVote.length > 0 && existingVote.some((v: any) => v.userEmail === userEmail)) {
+      throw new HTTPException(409, { message: 'You have already voted on this item' });
     }
 
     // Get the jargon entry
-    const jargonEntry = await db
+    const jargonEntries = await db
       .select()
       .from(jargon)
       .where(eq(jargon.id, body.jargonId))
-      .get();
+      .all();
 
-    if (!jargonEntry) {
-      throw new HTTPException(404, 'Jargon not found');
+    if (jargonEntries.length === 0) {
+      throw new HTTPException(404, { message: 'Jargon not found' });
     }
+
+    const jargonEntry = jargonEntries[0];
 
     // Record the vote
     await db.insert(votes).values({
