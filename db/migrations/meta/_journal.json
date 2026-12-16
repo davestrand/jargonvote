@@ -1,0 +1,13 @@
+{
+  "version": "7",
+  "dialect": "sqlite",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "6",
+      "when": 1797460688715,
+      "tag": "20261216223808_sleepy_stature",
+      "breakpoints": true
+    }
+  ]
+}
