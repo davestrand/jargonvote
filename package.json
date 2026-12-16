@@ -6,6 +6,8 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
     "postinstall": "void prepare"
   },
   "dependencies": {
@@ -17,6 +19,7 @@
   "devDependencies": {
     "void": "1.17.1",
     "vite": "^8.0.10",
+    "vitest": "^5.1.0",
     "typescript": "^7.0.2",
     "@void/react": "1.17.1",
     "oxc-transform-react": ">=0.152.0 <0.157.0",
