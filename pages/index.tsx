@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { action } from '@void/react';
-import { CRINGE_LEVELS, formatAverage, levelFor } from '../src/rating';
+import { formatAverage, levelFor } from '../src/rating';
+import { CringeMeter, LEVEL_COLORS, UNRATED_COLORS } from '../src/cringe-meter';
 
 interface Jargon {
   id: string;
@@ -17,16 +18,6 @@ interface Props {
   /** Already ranked, most cringe first (see compareByCringe). */
   jargons: Jargon[];
 }
-
-/** Row accent by cringe level: cool for Mild, hot for Unbearable, grey when unrated. */
-const LEVEL_COLORS: Record<number, [string, string]> = {
-  1: ['#00ff88', '#00d4ff'],
-  2: ['#00d4ff', '#a78bfa'],
-  3: ['#ffbe0b', '#ff8c42'],
-  4: ['#ff8c42', '#ff4757'],
-  5: ['#ff006e', '#ff4757'],
-};
-const UNRATED: [string, string] = ['#6b6b80', '#9090a8'];
 
 const css = `
   .jv-board { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .9rem; }
@@ -60,18 +51,6 @@ const css = `
   .jv-score-num { font-size: 1.35rem; font-weight: 900; line-height: 1.1; }
   .jv-score-sub { font-size: .75rem; color: #a0a0b4; }
 
-  .jv-meter { display: flex; gap: .3rem; }
-  .jv-level {
-    flex: 1; font-size: 1.3rem; padding: .3rem 0; border-radius: 10px; cursor: pointer;
-    background: rgba(255,255,255,0.06); border: 2px solid rgba(255,255,255,0.12);
-    filter: grayscale(.7); opacity: .7; transition: all .15s ease;
-  }
-  .jv-level:hover:not(:disabled) { filter: none; opacity: 1; transform: translateY(-2px) scale(1.12); border-color: var(--l1); }
-  .jv-level.lit { filter: none; opacity: 1; }
-  .jv-level.mine { border-color: var(--l1); background: color-mix(in srgb, var(--l1) 25%, transparent); box-shadow: 0 0 16px color-mix(in srgb, var(--l1) 60%, transparent); }
-  .jv-level:disabled { cursor: wait; }
-  .jv-hint { font-size: .72rem; font-weight: 700; color: #a0a0b4; margin-top: .35rem; min-height: 1.1em; }
-
   .jv-actions { display: flex; gap: .4rem; justify-content: flex-end; }
   .jv-icon {
     width: 2.4rem; height: 2.4rem; display: grid; place-items: center; border-radius: 10px; font-size: 1rem;
@@ -97,7 +76,6 @@ const vars = (pair: [string, string]) => ({ ['--a1' as string]: pair[0], ['--a2'
 
 export default function IndexPage({ jargons }: Props) {
   const [pending, setPending] = useState<string | null>(null);
-  const [hover, setHover] = useState<{ id: string; value: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   async function run(id: string, call: () => Promise<{ ok: boolean; error?: { message: string } }>) {
@@ -151,11 +129,7 @@ export default function IndexPage({ jargons }: Props) {
       <ol className="jv-board" aria-label="Jargon ranked from most to least cringe">
         {jargons.map((item, idx) => {
           const overall = item.average === null ? null : levelFor(item.average);
-          const accent = overall ? LEVEL_COLORS[overall.value] : UNRATED;
-          const previewing = hover?.id === item.id;
-          const shown = previewing ? hover.value : item.myRating;
-          const hint = shown ? CRINGE_LEVELS[shown - 1] : null;
-          const hintColor = shown ? LEVEL_COLORS[shown][0] : undefined;
+          const accent = overall ? LEVEL_COLORS[overall.value] : UNRATED_COLORS;
 
           return (
             <li key={item.id} className={`jv-row${idx < 3 && overall ? ' top' : ''}`} style={vars(accent)}>
@@ -189,34 +163,7 @@ export default function IndexPage({ jargons }: Props) {
               </div>
 
               <div className="jv-rate">
-                <div className="jv-meter" onMouseLeave={() => setHover(null)}>
-                  {CRINGE_LEVELS.map((level) => (
-                    <button
-                      key={level.value}
-                      type="button"
-                      title={`${level.value} · ${level.label}`}
-                      aria-label={`Rate ${level.value} of 5, ${level.label}`}
-                      aria-pressed={item.myRating === level.value}
-                      disabled={pending === item.id}
-                      style={{ ['--l1' as string]: LEVEL_COLORS[level.value][0] }}
-                      className={['jv-level', shown !== null && level.value <= shown ? 'lit' : '', item.myRating === level.value ? 'mine' : ''].join(' ')}
-                      onMouseEnter={() => setHover({ id: item.id, value: level.value })}
-                      onClick={() => rate(item.id, level.value)}
-                    >
-                      {level.emoji}
-                    </button>
-                  ))}
-                </div>
-                <div className="jv-hint">
-                  {hint ? (
-                    <>
-                      {previewing ? 'Rate: ' : 'You: '}
-                      <span style={{ color: hintColor }}>{hint.label}</span>
-                    </>
-                  ) : (
-                    'Not rated by you'
-                  )}
-                </div>
+                <CringeMeter value={item.myRating} disabled={pending === item.id} onPick={(n) => rate(item.id, n)} emptyHint="Not rated by you" />
               </div>
 
               <div className="jv-actions">

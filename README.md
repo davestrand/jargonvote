@@ -4,6 +4,7 @@ A web application for rating the least favorite corporate jargon. Users add phra
 
 ## Features
 - Add jargon phrases with an optional description
+- Rate your phrase as you add it (optional) so it lands in the right spot right away
 - Rate each phrase on the 1 to 5 Cringe Meter: 🙂 Mild, 😬 Awkward, 😣 Painful, 🤢 Nauseating, 💀 Unbearable
 - Change your rating any time; each person has one rating per phrase
 - Phrases are ranked by average rating, most cringe first
