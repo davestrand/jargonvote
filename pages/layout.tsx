@@ -158,7 +158,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
               e.currentTarget.style.transform = 'scale(1)';
             }}
             >
-              ← BROWSE
+              🏆 HALL OF SHAME
             </a>
             <a href="/add" style={{
               padding: '0.85rem 1.8rem',
