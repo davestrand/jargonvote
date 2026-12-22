@@ -1,13 +1,14 @@
 # Jargon Vote
 
-A web application for voting on the least favorite corporate jargon. Users can create entries, describe why they're annoying, and vote on them using upvotes and downvotes.
+A web application for rating the least favorite corporate jargon. Users add phrases, describe why they're annoying, and rate each one on the Cringe Meter.
 
 ## Features
-
-- Create new jargon entries with descriptions
-- Vote on entries (one vote per user, per entry)
-- See sorted list of entries by vote score
-- Track vote counts
+- Add jargon phrases with an optional description
+- Rate each phrase on the 1 to 5 Cringe Meter: 🙂 Mild, 😬 Awkward, 😣 Painful, 🤢 Nauseating, 💀 Unbearable
+- Change your rating any time; each person has one rating per phrase
+- Phrases are ranked by average rating, most cringe first
+- Edit or delete the phrases you added
+- Get credit: set a display name once (when adding your first phrase or under ⚙️ in the header) and it shows on all your phrases. Change it any time; leave it blank to show the part of your email before the @. Names are unique.
 
 ## Running Locally
 

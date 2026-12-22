@@ -1,95 +1,90 @@
 import { defineHandler } from 'void';
 import { HTTPException } from 'hono/http-exception';
 import { drizzle } from 'drizzle-orm/d1';
-import { jargon, votes } from '../db/schema';
-import { eq } from 'drizzle-orm';
-import { requireEmail, parseBody } from '../src/guard';
+import { avg, count, eq } from 'drizzle-orm';
 import { z } from 'zod';
+import { jargon, ratings } from '../db/schema';
+import { requireEmail, parseBody } from '../src/guard';
+import { compareByCringe, rateSchema } from '../src/rating';
+import { shownNames } from '../src/profile-db';
 
 export const loader = defineHandler(async (c) => {
   const userEmail = requireEmail(c);
   const db = drizzle(c.env.DB);
 
-  // Get all jargons
-  const allJargons = await db.select().from(jargon).all();
+  const [phrases, summaries, mine] = await Promise.all([
+    db.select().from(jargon).all(),
+    db
+      .select({ jargonId: ratings.jargonId, average: avg(ratings.rating), count: count() })
+      .from(ratings)
+      .groupBy(ratings.jargonId)
+      .all(),
+    db
+      .select({ jargonId: ratings.jargonId, rating: ratings.rating })
+      .from(ratings)
+      .where(eq(ratings.userEmail, userEmail))
+      .all(),
+  ]);
 
-  // Get user's votes
-  const userVotes = await db
-    .select()
-    .from(votes)
-    .where(eq(votes.userEmail, userEmail))
-    .all();
+  // Resolve names at read time so a name change shows on every phrase at once.
+  const names = await shownNames(db, phrases.map((p) => p.createdBy));
+  const summaryById = new Map(summaries.map((s) => [s.jargonId, s]));
+  const mineById = new Map(mine.map((r) => [r.jargonId, r.rating]));
 
-  const userVoteMap: { [key: string]: 'up' | 'down' | null } = {};
-  userVotes.forEach((vote: any) => {
-    userVoteMap[vote.jargonId] = vote.voteType === 'up' ? 'up' : 'down';
-  });
+  const jargons = phrases
+    .map((p) => {
+      const s = summaryById.get(p.id);
+      return {
+        id: p.id,
+        phrase: p.phrase,
+        description: p.description,
+        // Send the shown name, never other people's emails, to the browser.
+        author: names.get(p.createdBy)!,
+        isMine: p.createdBy === userEmail,
+        createdAt: p.createdAt,
+        average: s?.average == null ? null : Number(s.average),
+        count: s?.count ?? 0,
+        myRating: mineById.get(p.id) ?? null,
+      };
+    })
+    .sort(compareByCringe);
 
-  return {
-    jargons: allJargons,
-    userEmail,
-    userVotes: userVoteMap,
-  };
-});
-
-const voteSchema = z.object({
-  jargonId: z.string(),
-  voteType: z.enum(['up', 'down']),
+  return { jargons };
 });
 
 export const actions = {
-  vote: defineHandler(async (c) => {
+  /** Set or change the signed-in person's Cringe Meter rating for a phrase. */
+  rate: defineHandler(async (c) => {
     const userEmail = requireEmail(c);
     const db = drizzle(c.env.DB);
+    const body = await parseBody(c, rateSchema);
 
-    const body = await parseBody(c, voteSchema);
+    const found = await db.select({ id: jargon.id }).from(jargon).where(eq(jargon.id, body.jargonId)).get();
+    if (!found) throw new HTTPException(404, { message: 'Phrase not found.' });
 
-    // Check if user already voted on this item
-    const existingVote = await db
-      .select()
-      .from(votes)
-      .where(eq(votes.jargonId, body.jargonId) as any)
-      .all();
+    const now = new Date().toISOString();
+    await db
+      .insert(ratings)
+      .values({ jargonId: body.jargonId, userEmail, rating: body.rating, createdAt: now, updatedAt: now })
+      .onConflictDoUpdate({
+        target: [ratings.jargonId, ratings.userEmail],
+        set: { rating: body.rating, updatedAt: now },
+      });
+  }),
 
-    if (existingVote.length > 0 && existingVote.some((v: any) => v.userEmail === userEmail)) {
-      throw new HTTPException(409, { message: 'You have already voted on this item' });
+  /** Delete a phrase and its ratings. Only the person who added it may delete it. */
+  delete: defineHandler(async (c) => {
+    const userEmail = requireEmail(c);
+    const db = drizzle(c.env.DB);
+    const body = await parseBody(c, z.object({ jargonId: z.string().min(1) }));
+
+    const found = await db.select().from(jargon).where(eq(jargon.id, body.jargonId)).get();
+    if (!found) throw new HTTPException(404, { message: 'Phrase not found.' });
+    if (found.createdBy !== userEmail) {
+      throw new HTTPException(403, { message: 'You can only delete your own phrases.' });
     }
 
-    // Get the jargon entry
-    const jargonEntries = await db
-      .select()
-      .from(jargon)
-      .where(eq(jargon.id, body.jargonId))
-      .all();
-
-    if (jargonEntries.length === 0) {
-      throw new HTTPException(404, { message: 'Jargon not found' });
-    }
-
-    const jargonEntry = jargonEntries[0];
-
-    // Record the vote
-    await db.insert(votes).values({
-      jargonId: body.jargonId,
-      userEmail,
-      voteType: body.voteType,
-      createdAt: new Date().toISOString(),
-    } as any);
-
-    // Update the jargon vote counts
-    if (body.voteType === 'up') {
-      await db
-        .update(jargon)
-        .set({ upvotes: (jargonEntry.upvotes || 0) + 1 })
-        .where(eq(jargon.id, body.jargonId));
-    } else {
-      await db
-        .update(jargon)
-        .set({ downvotes: (jargonEntry.downvotes || 0) + 1 })
-        .where(eq(jargon.id, body.jargonId));
-    }
-
-    return { ok: true };
+    await db.delete(ratings).where(eq(ratings.jargonId, body.jargonId));
+    await db.delete(jargon).where(eq(jargon.id, body.jargonId));
   }),
 };
-
