@@ -1,14 +1,21 @@
 import { defineHandler } from 'void';
 import { drizzle } from 'drizzle-orm/d1';
-import { jargon } from '../db/schema';
+import { jargon, ratings } from '../db/schema';
 import { requireEmail, parseBody } from '../src/guard';
 import { createJargonSchema } from '../src/validation';
 import { displayNameField } from '../src/profile';
+import { rateSchema } from '../src/rating';
 import { assertNameAvailable, getDisplayName, saveDisplayName } from '../src/profile-db';
 import { assertPhraseAvailable } from '../src/jargon-db';
 
-/** A phrase, plus an optional display name for people who have not set one yet. */
-const addSchema = createJargonSchema.extend({ displayName: displayNameField.optional() });
+/**
+ * A phrase, plus an optional Cringe Meter rating from the person adding it, and an
+ * optional display name for people who have not set one yet.
+ */
+const addSchema = createJargonSchema.extend({
+  rating: rateSchema.shape.rating.optional(),
+  displayName: displayNameField.optional(),
+});
 
 export const actions = {
   save: defineHandler(async (c) => {
@@ -23,12 +30,25 @@ export const actions = {
     if (newName) await assertNameAvailable(db, userEmail, newName);
 
     if (newName) await saveDisplayName(db, userEmail, newName);
-    await db.insert(jargon).values({
+
+    const id = crypto.randomUUID();
+    const now = new Date().toISOString();
+    const addPhrase = db.insert(jargon).values({
+      id,
       phrase,
       description: body.description || null,
       createdBy: userEmail,
-      createdAt: new Date().toISOString(),
+      createdAt: now,
     });
+    // One batch, so the phrase and its first rating are saved together or not at all.
+    if (body.rating) {
+      await db.batch([
+        addPhrase,
+        db.insert(ratings).values({ jargonId: id, userEmail, rating: body.rating, createdAt: now, updatedAt: now }),
+      ]);
+    } else {
+      await addPhrase;
+    }
 
     return c.redirect('/');
   }),

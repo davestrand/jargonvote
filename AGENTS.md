@@ -25,6 +25,8 @@
 - Display names are 2 to 40 characters of letters, numbers, spaces and . ' - _ (`profileSchema`), unique ignoring case and spacing (`nameKey`, unique index).
 - Author names are resolved when pages load (`shownNames`), so renaming updates every phrase. Never send other people's emails to the browser; the home loader sends `author` and `isMine`.
 - The add action sets a display name only if the person has none, and validates phrase and name before writing either.
+- The add action takes an optional `rating`; the phrase and that first rating are written in one `db.batch` so neither is saved alone.
+- The Cringe Meter UI and level colors live in `src/cringe-meter.tsx`, shared by the leaderboard and the add page.
 - The middleware puts `displayName` and `shownName` in shared data on page requests only.
 - The app trusts Cloudflare Access headers for user identity (`createdBy`, `userEmail`).
 - No sample data in migrations. Fake local data, if any, goes in `db/seed.ts`.

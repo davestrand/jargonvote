@@ -2,17 +2,24 @@ import React, { useState } from 'react';
 import { action, useShared } from '@void/react';
 import { useRunner } from '../src/client';
 import { NAME_MAX } from '../src/profile';
+import { CringeMeter } from '../src/cringe-meter';
 
 export default function AddPage() {
   const { displayName: currentName, shownName } = useShared();
   const [phrase, setPhrase] = useState('');
   const [description, setDescription] = useState('');
   const [displayName, setDisplayName] = useState('');
+  const [rating, setRating] = useState<number | null>(null);
   const { busy, message, run } = useRunner();
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const data = currentName ? { phrase, description } : { phrase, description, displayName };
+    const data = {
+      phrase,
+      description,
+      ...(rating ? { rating } : {}),
+      ...(currentName ? {} : { displayName }),
+    };
     // On success the action redirects to the list.
     run(() => action('/add?save', { data }), '🚀 JARGON ADDED!');
   };
@@ -164,6 +171,27 @@ export default function AddPage() {
               e.currentTarget.style.background = 'rgba(255, 255, 255, 0.08)';
               e.currentTarget.style.boxShadow = 'none';
             }}
+          />
+        </div>
+
+        <div style={{ marginBottom: '2.5rem' }}>
+          <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: '.75rem' }}>
+            <span id="rating-label" style={{ fontWeight: 800, fontSize: '1.1rem', background: 'linear-gradient(90deg, #00ff88, #ffbe0b, #ff006e)', WebkitBackgroundClip: 'text', backgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+              🌡️ HOW CRINGE IS IT? (OPTIONAL)
+            </span>
+            {rating && (
+              <button type="button" onClick={() => setRating(null)} style={{ background: 'none', border: 'none', color: '#a0a0b4', cursor: 'pointer', fontSize: '.85rem', textDecoration: 'underline', fontFamily: 'inherit' }}>
+                clear
+              </button>
+            )}
+          </div>
+          <CringeMeter
+            size="lg"
+            value={rating}
+            onPick={setRating}
+            disabled={busy}
+            pickedPrefix="Your rating: "
+            emptyHint="Rate it now so it lands in the right spot on the leaderboard. Skip it and it starts unrated."
           />
         </div>
 
