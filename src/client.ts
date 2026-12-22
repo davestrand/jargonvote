@@ -1,4 +1,4 @@
-import { getValidationErrors, useRouter } from "@void/react";
+import { getValidationErrors } from "@void/react";
 import { useState } from "react";
 
 type Result = { ok: true } | { ok: false; error: { message: string } };
@@ -8,9 +8,12 @@ export interface Message {
   text: string;
 }
 
-/** Run an action, show its outcome, and reload the page's data when it succeeds. */
+/**
+ * Run an action and show its outcome. Pass Void's `action()`: on success it already
+ * follows the action's redirect or reloads the page's data, so this must not refresh
+ * again. A second refresh here reloads the old URL and undoes the redirect.
+ */
 export function useRunner() {
-  const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<Message | null>(null);
 
@@ -25,7 +28,6 @@ export function useRunner() {
         return false;
       }
       setMessage({ ok: true, text: success });
-      router.refresh();
       return true;
     } catch (e) {
       setMessage({ ok: false, text: e instanceof Error ? e.message : String(e) });
